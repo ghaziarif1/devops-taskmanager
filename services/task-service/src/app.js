@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 
 const projectRoutes = require('./routes/projectRoutes');
+const taskRoutes = require('./routes/taskRoutes');
 
 const app = express();
 
@@ -18,6 +19,9 @@ app.get('/health', (req, res) => {
 
 // Routes des projets
 app.use('/api/projects', projectRoutes);
+
+// Routes des tâches
+app.use('/api/tasks', taskRoutes);
 
 // Gestion 404
 app.use((req, res) => {
