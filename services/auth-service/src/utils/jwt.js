@@ -1,13 +1,13 @@
 const jwt = require('jsonwebtoken');
 
-const generateToken = (userId) => {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || '24h',
-  });
-};
+const SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-prod';
 
-const verifyToken = (token) => {
-  return jwt.verify(token, process.env.JWT_SECRET);
-};
+function generateToken(userId) {
+  return jwt.sign({ userId }, SECRET, { expiresIn: '24h' });
+}
+
+function verifyToken(token) {
+  return jwt.verify(token, SECRET);
+}
 
 module.exports = { generateToken, verifyToken };
