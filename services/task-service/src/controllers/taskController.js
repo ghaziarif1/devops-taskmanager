@@ -21,6 +21,7 @@ const assignSchema = Joi.object({
   assignee_id: Joi.number().integer().required(),
 });
 
+// Créer une tâche
 exports.create = async (req, res) => {
   try {
     const { error } = taskSchema.validate(req.body);
@@ -30,6 +31,7 @@ exports.create = async (req, res) => {
     const project = await Project.findOne({
       where: { id: req.body.project_id, owner_id: req.userId },
     });
+
     if (!project) return res.status(404).json({ error: 'Projet introuvable.' });
 
     const task = await Task.create({
@@ -41,6 +43,7 @@ exports.create = async (req, res) => {
       assignee_id: req.body.assignee_id || null,
       status: 'todo',
     });
+
     res.status(201).json(task);
   } catch (err) {
     console.error(err);
@@ -48,9 +51,11 @@ exports.create = async (req, res) => {
   }
 };
 
+// Lister les tâches
 exports.list = async (req, res) => {
   try {
     const where = { deleted_at: null };
+
     if (req.query.project_id) where.project_id = parseInt(req.query.project_id);
     if (req.query.status) where.status = req.query.status;
     if (req.query.priority) where.priority = req.query.priority;
@@ -64,6 +69,7 @@ exports.list = async (req, res) => {
       limit,
       offset,
     });
+
     res.json({ data: tasks, limit, offset });
   } catch (err) {
     console.error(err);
@@ -71,13 +77,17 @@ exports.list = async (req, res) => {
   }
 };
 
+// Modifier le statut d'une tâche
 exports.updateStatus = async (req, res) => {
   try {
     const { error } = statusSchema.validate(req.body);
     if (error) return res.status(400).json({ error: error.details[0].message });
 
     const task = await Task.findByPk(req.params.id);
-    if (!task || task.deleted_at) return res.status(404).json({ error: 'Tâche introuvable.' });
+
+    if (!task || task.deleted_at) {
+      return res.status(404).json({ error: 'Tâche introuvable.' });
+    }
 
     // Transitions autorisées : todo → in_progress → done
     const allowed = {
@@ -85,14 +95,16 @@ exports.updateStatus = async (req, res) => {
       in_progress: ['done'],
       done: [],
     };
+
     if (!allowed[task.status].includes(req.body.status)) {
       return res.status(400).json({
-        error: `Transition invalide: ${task.status} → ${req.body.status}`,
+        error: 'Transition invalide: ' + task.status + ' -> ' + req.body.status,
       });
     }
 
     task.status = req.body.status;
     await task.save();
+
     res.json(task);
   } catch (err) {
     console.error(err);
@@ -100,13 +112,17 @@ exports.updateStatus = async (req, res) => {
   }
 };
 
+// Assigner une tâche
 exports.assign = async (req, res) => {
   try {
     const { error } = assignSchema.validate(req.body);
     if (error) return res.status(400).json({ error: error.details[0].message });
 
     const task = await Task.findByPk(req.params.id);
-    if (!task || task.deleted_at) return res.status(404).json({ error: 'Tâche introuvable.' });
+
+    if (!task || task.deleted_at) {
+      return res.status(404).json({ error: 'Tâche introuvable.' });
+    }
 
     task.assignee_id = req.body.assignee_id;
     await task.save();
@@ -120,15 +136,54 @@ exports.assign = async (req, res) => {
   }
 };
 
+// Supprimer une tâche (Soft delete)
 exports.remove = async (req, res) => {
   try {
     const task = await Task.findByPk(req.params.id);
-    if (!task || task.deleted_at) return res.status(404).json({ error: 'Tâche introuvable.' });
 
-    // Soft delete
+    if (!task || task.deleted_at) {
+      return res.status(404).json({ error: 'Tâche introuvable.' });
+    }
+
     task.deleted_at = new Date();
     await task.save();
+
     res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Erreur serveur.' });
+  }
+};
+
+// Rapport statistique des tâches
+exports.report = async (req, res) => {
+  try {
+    const { fn, col } = require('sequelize');
+
+    const byStatus = await Task.findAll({
+      attributes: ['status', [fn('COUNT', col('id')), 'count']],
+      where: { deleted_at: null },
+      group: ['status'],
+      raw: true,
+    });
+
+    const byProject = await Task.findAll({
+      attributes: ['project_id', [fn('COUNT', col('id')), 'count']],
+      where: { deleted_at: null },
+      group: ['project_id'],
+      raw: true,
+    });
+
+    res.json({
+      by_status: byStatus.reduce(
+        (acc, r) => ({ ...acc, [r.status]: parseInt(r.count) }),
+        {}
+      ),
+      by_project: byProject.map((r) => ({
+        project_id: r.project_id,
+        count: parseInt(r.count),
+      })),
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Erreur serveur.' });
