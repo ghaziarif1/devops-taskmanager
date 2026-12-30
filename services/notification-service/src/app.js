@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const client = require('prom-client');
 
 const notificationRoutes = require('./routes/notificationRoutes');
 
@@ -18,6 +19,14 @@ app.get('/health', (req, res) => {
 
 // Routes des notifications
 app.use('/api/notifications', notificationRoutes);
+
+// Prometheus metrics
+client.collectDefaultMetrics();
+
+app.get('/metrics', async (req, res) => {
+  res.set('Content-Type', client.register.contentType);
+  res.end(await client.register.metrics());
+});
 
 // Gestion 404
 app.use((req, res) => {
