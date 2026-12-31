@@ -16,6 +16,7 @@ spec:
       containers:
         - name: task-service
           image: ghcr.io/ghaziarif1/task-service:latest
+          imagePullPolicy: IfNotPresent
           env:
             - name: PORT
               value: "3002"
