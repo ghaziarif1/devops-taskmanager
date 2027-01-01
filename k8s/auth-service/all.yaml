@@ -16,6 +16,7 @@ spec:
       containers:
         - name: auth-service
           image: ghcr.io/ghaziarif1/auth-service:latest
+          imagePullPolicy: IfNotPresent
           env:
             - name: PORT
               value: "3001"

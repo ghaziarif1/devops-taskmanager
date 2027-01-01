@@ -16,6 +16,7 @@ spec:
       containers:
         - name: notification-service
           image: ghcr.io/ghaziarif1/notification-service:latest
+          imagePullPolicy: IfNotPresent
           env:
             - name: PORT
               value: "3003"
